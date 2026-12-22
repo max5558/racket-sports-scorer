@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Racket sport scorer</title>
+<meta name="claude:search" content="Start page of a racket sport scorekeeping site for badminton, tennis and pickleball. Pick a sport from three drawn courts to open its scoreboard and serve tracker, with English or Thai. Fog grey page, ocean teal names, a green badminton court, a blue tennis hard court and a blue pickleball court with its kitchen.">
+<meta name="theme-color" content="#e3e7ea">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600&family=Sofia+Sans:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --page: #e3e7ea; --card: #f3f5f6; --hairline: rgb(28 42 48 / .16);
+  --text: #1c2a30; --text-2: #4b5a61; --action: #ff7a5c; --teal: #1f6f78;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --num: "Sofia Sans Extra Condensed", "Noto Sans Thai", "Bahnschrift Condensed", "Arial Narrow", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  min-height: 100dvh; color: var(--text);
+  background: radial-gradient(90% 60% at 50% 0%, rgb(255 255 255 / .38), transparent 70%) no-repeat var(--page);
+  font: 400 16px/24px "Sofia Sans", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+}
+:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; display: grid; gap: 24px; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+h1 { font: 600 48px/48px var(--num); letter-spacing: -.01em; }
+:lang(th) h1 { line-height: 1.4; }
+select {
+  height: 40px; margin-top: 4px; padding: 0 8px; font: inherit; font-size: 14px; color: inherit;
+  background: var(--card); border: 1px solid var(--teal); border-radius: 8px; color: var(--teal);
+}
+ul { list-style: none; padding: 0; display: grid; gap: 16px; }
+/* Each sport: its court on the left, the name on the right. Wide screens stack them in columns. */
+.sport {
+  display: grid; grid-template-columns: minmax(112px, 40%) 1fr; gap: 16px; align-items: center;
+  padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--hairline);
+  color: inherit; text-decoration: none;
+  transition: translate .2s var(--ease), box-shadow .2s var(--ease);
+}
+.court { aspect-ratio: 1340 / 610; border-radius: 4px; box-shadow: 0 14px 20px -12px rgb(28 42 48 / .55); }
+.court svg { display: block; width: 100%; height: 100%; }
+h2 { font: 600 32px/36px var(--num); color: var(--teal); }
+.sport p { color: var(--text-2); }
+.sport .live { display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: 4px; background: var(--action); color: var(--text); font-size: 14px; font-weight: 600; }
+@media (hover: hover) {
+  .sport:hover { border-color: var(--teal); translate: 0 -3px; box-shadow: 0 12px 24px -12px rgb(28 42 48 / .4); }
+}
+.sport:active { translate: 0 0; scale: .98; }
+@media (min-width: 900px) {
+  main { min-height: 100dvh; align-content: center; padding: 32px 48px; gap: 40px; }
+  h1 { font-size: 64px; line-height: 64px; letter-spacing: -.02em; }
+  ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .sport { grid-template-columns: 1fr; align-content: start; padding: 16px 16px 24px; }
+  h2 { font-size: 40px; line-height: 44px; margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <h1 data-t="title">Pick a sport</h1>
+    <select id="lang" aria-label="Language / ภาษา">
+      <option value="en" lang="en">English</option>
+      <option value="th" lang="th">ไทย</option>
+    </select>
+  </div>
+  <ul>
+    <li><a class="sport" href="badminton.html" data-key="badminton-match">
+      <div class="court" style="background:#1f7a5a">
+        <!-- Badminton: 13.4 m by 6.1 m -->
+        <svg viewBox="0 0 1340 610" aria-hidden="true"><g fill="none" stroke="#f4f4ef" stroke-width="10">
+          <rect x="5" y="5" width="1330" height="600"/><path d="M0 46H1340M0 564H1340M76 0V610M1264 0V610M472 0V610M868 0V610M0 305H472M868 305H1340"/></g>
+          <path d="M670 0V610" stroke="#171717" stroke-width="16"/></svg>
+      </div>
+      <div><h2 data-t="badminton">Badminton</h2><p data-t="badmintonHow">Rally scoring to 21, singles or doubles</p><span class="live" data-t="live" hidden>Match in progress</span></div>
+    </a></li>
+    <li><a class="sport" href="tennis.html" data-key="tennis-match">
+      <div class="court" style="background:#2f7d57">
+        <!-- Tennis: 23.77 m by 10.97 m with run-off -->
+        <svg viewBox="0 0 1340 610" aria-hidden="true"><rect x="76" y="31" width="1188" height="548" fill="#3b6ea6"/>
+          <g fill="none" stroke="#f4f4ef" stroke-width="10"><rect x="81" y="36" width="1178" height="538"/>
+          <path d="M76 99.5H1264M76 510.5H1264M350 99.5V510.5M990 99.5V510.5M350 305H990"/></g>
+          <path d="M670 8V602" stroke="#171717" stroke-width="16"/></svg>
+      </div>
+      <div><h2 data-t="tennis">Tennis</h2><p data-t="tennisHow">15, 30, 40, game. Sets with a tiebreak at 6–6</p><span class="live" data-t="live" hidden>Match in progress</span></div>
+    </a></li>
+    <li><a class="sport" href="pickleball.html" data-key="pickleball-match">
+      <div class="court" style="background:#33805a">
+        <!-- Pickleball: 44 ft by 20 ft, kitchen 7 ft each side -->
+        <svg viewBox="0 0 1340 610" aria-hidden="true"><rect x="76" y="35" width="1188" height="540" fill="#2d6a9f"/><rect x="481" y="35" width="378" height="540" fill="#4a8cc6"/>
+          <g fill="none" stroke="#f4f4ef" stroke-width="10"><rect x="81" y="40" width="1178" height="530"/>
+          <path d="M481 35V575M859 35V575M76 305H481M859 305H1264"/></g>
+          <path d="M670 18V592" stroke="#171717" stroke-width="16"/></svg>
+      </div>
+      <div><h2 data-t="pickleball">Pickleball</h2><p data-t="pickleballHow">Side-out or rally scoring to 11, with the 3-number call</p><span class="live" data-t="live" hidden>Match in progress</span></div>
+    </a></li>
+  </ul>
+</main>
+<script>
+{
+  const T = {
+    en: {
+      title: 'Pick a sport', live: 'Match in progress',
+      badminton: 'Badminton', badmintonHow: 'Rally scoring to 21, singles or doubles',
+      tennis: 'Tennis', tennisHow: '15, 30, 40, game. Sets with a tiebreak at 6–6',
+      pickleball: 'Pickleball', pickleballHow: 'Side-out or rally scoring to 11, with the 3-number call',
+    },
+    th: {
+      title: 'เลือกกีฬา', live: 'มีแมตช์ที่เล่นค้างอยู่',
+      badminton: 'แบดมินตัน', badmintonHow: 'นับแบบแรลลี่ถึง 21 คะแนน เดี่ยวหรือคู่',
+      tennis: 'เทนนิส', tennisHow: '15, 30, 40, เกม เล่นเป็นเซต ไทเบรกที่ 6–6',
+      pickleball: 'พิกเคิลบอล', pickleballHow: 'นับแบบไซด์เอาท์หรือแรลลี่ถึง 11 คะแนน ขานคะแนน 3 ตัว',
+    },
+  };
+  // Same key as the sport pages, so the language follows you there.
+  const KEY = 'badminton-lang', pick = document.getElementById('lang');
+  const store = (fn, fallback) => { try { return fn(); } catch { return fallback; } };   // storage may be blocked
+  function setLang(lang) {
+    document.documentElement.lang = lang;
+    pick.value = lang;
+    document.querySelectorAll('[data-t]').forEach(el => { el.textContent = T[lang][el.dataset.t]; });
+  }
+  pick.addEventListener('change', () => { store(() => localStorage.setItem(KEY, pick.value)); setLang(pick.value); });
+  setLang(store(() => localStorage.getItem(KEY), null) === 'th' ? 'th' : 'en');
+  // A sport with a saved, unfinished match says so.
+  document.querySelectorAll('.sport').forEach(a => {
+    a.querySelector('.live').hidden = !store(() => localStorage.getItem(a.dataset.key), null);
+  });
+}
+</script>
+</body>
+</html>

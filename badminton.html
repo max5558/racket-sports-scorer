@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Badminton scorer</title>
+<meta name="claude:search" content="Badminton scoreboard and serve tracker for singles and doubles. Tap a side to add a point; a drawn court shows who serves, who receives and from which service court. Pick 11, 15, 21 or a custom target, one game, two games or best of three, and a horizontal or vertical court. Fog grey page with ocean teal controls, coral buttons, a green court and solid yellow and blue score cards.">
+<meta name="theme-color" content="#e3e7ea">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600&family=Sofia+Sans:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --page: #e3e7ea;         /* fog grey: the main colour */
+  --card: #f3f5f6;
+  --hairline: rgb(28 42 48 / .16);
+  --text: #1c2a30;
+  --text-2: #4b5a61;
+  --teal: #1f6f78;         /* ocean teal: second colour, for the less important controls */
+  --teal-2: #185a62;
+  --action: #ff7a5c;       /* coral: the button to click on each screen */
+  --action-2: #f0644a;
+  --ink: #171717;          /* text on team colours and tape */
+  --mat: #1f7a5a;
+  --mat-edge: #175f46;
+  --tape: #f4f4ef;         /* court tape: the lines, the serving side, the picked option */
+  --a: #f2c94c;
+  --b: #9fcbee;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --num: "Sofia Sans Extra Condensed", "Noto Sans Thai", "Bahnschrift Condensed", "Arial Narrow", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  min-height: 100dvh; color: var(--text);
+  /* light falling from the hall roof */
+  background: radial-gradient(90% 60% at 50% 0%, rgb(255 255 255 / .38), transparent 70%) no-repeat var(--page);
+  font: 400 16px/24px "Sofia Sans", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.t0 { --team: var(--a); --soft: #dcb957; }   /* soft: the team colour on big areas */
+.t1 { --team: var(--b); --soft: #92b5d1; }
+.main-btn, .quiet-btn {
+  height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 500; white-space: nowrap;
+}
+.main-btn, .quiet-btn, .panel .add {
+  transition: background-color .15s var(--ease), translate .2s var(--ease), scale .15s var(--ease), box-shadow .2s var(--ease);
+}
+.main-btn { background: var(--action); color: var(--text); font-weight: 600; border: 0; }
+.main-btn:hover { background: var(--action-2); }
+.quiet-btn { background: var(--card); border: 1px solid var(--teal); color: var(--teal); }
+.quiet-btn:hover:not(:disabled) { background: var(--teal); color: #fff; }
+.quiet-btn:disabled { color: var(--text-2); border-color: var(--hairline); opacity: .5; cursor: default; }
+@media (hover: hover) {
+  .main-btn:hover, .quiet-btn:hover:not(:disabled), .panel:hover:not(:disabled) .add {
+    translate: 0 -3px; box-shadow: 0 8px 16px rgb(28 42 48 / .24);
+  }
+  .choices label:hover :not(:checked) + span { background: rgb(28 42 48 / .08); }
+}
+.main-btn:active, .quiet-btn:active:not(:disabled), .panel:active:not(:disabled) .add { translate: 0 0; scale: .94; box-shadow: none; }
+
+
+/* Setup: court with the names on one side, settings on the other */
+#setup { max-width: 1200px; margin: 0 auto; padding: 24px 16px 32px; display: grid; gap: 24px; }
+h1 { font: 600 48px/48px var(--num); letter-spacing: -.01em; }
+/* Title with the language menu on its right */
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.back { flex-basis: 100%; display: flex; align-items: center; gap: 4px; min-height: 44px; margin: -12px 0 -8px; color: var(--teal); font-weight: 500; text-decoration: none; }
+.back svg { width: 16px; height: 16px; }
+.back:hover { color: var(--teal-2); }
+.head h1 { flex: 1; }
+.head select { width: auto; flex: none; margin-top: 4px; height: 40px; padding: 0 8px; font-size: 14px; }
+fieldset { border: 0; padding: 0; min-width: 0; }
+legend { margin-bottom: 8px; padding: 0; }
+legend, .field { font-weight: 500; }
+.choices { display: flex; gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; }
+.choices label { position: relative; flex: 1 1 0; min-width: 0; }
+.choices input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.choices span {
+  display: grid; place-items: center; min-height: 40px; padding: 8px; border-radius: 8px; text-align: center; line-height: 20px;
+  color: var(--text-2); overflow-wrap: anywhere; transition: background-color .15s var(--ease), color .15s var(--ease);
+}
+.choices label:hover :not(:checked) + span { color: var(--text); }
+.choices :checked + span {
+  --line: var(--tape); color: #fff;
+  background: linear-gradient(var(--line), var(--line)) center calc(100% - 4px) / 24px 2px no-repeat var(--teal);
+}
+.choices .t0 :checked + span, .choices .t1 :checked + span { --line: var(--ink); color: var(--ink); background-color: var(--soft); }
+.choices :focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+input[type=text], input[type=number], select {
+  width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--card);
+}
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.field select { margin-top: 4px; }
+.limits { display: grid; gap: 12px; }
+.limits .field { display: grid; grid-template-columns: 1fr 96px; align-items: center; column-gap: 16px; }
+.limits small { display: block; font-size: 14px; line-height: 20px; font-weight: 400; color: var(--text-2); }
+#error { color: #931b14; }
+
+.sides { position: relative; aspect-ratio: 1340 / 610; margin: 8px; background: var(--mat); outline: 8px solid var(--mat-edge); }
+.sides > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sides > div { position: absolute; inset: 0 62% 0 3%; display: grid; align-content: center; gap: 8px; }
+.sides > .t1 { inset: 0 3% 0 62%; }
+.sides input { background: var(--team); border: 0; color: var(--ink); font-weight: 500; }
+.sides input::placeholder { color: var(--ink); opacity: .72; }
+.sides > .first-shuttle { inset: auto; width: 32px; height: 32px; left: calc(43% - 16px); top: calc(50% - 16px); }
+[data-first="1"] .first-shuttle { left: calc(57% - 16px); transform: rotate(180deg); }
+.tall .sides { aspect-ratio: 610 / 1340; width: 208px; margin: 8px auto; }
+.tall .sides > div { inset: 5% 10% 62%; }
+.tall .sides > .t1 { inset: 62% 10% 5%; }
+.tall .sides > .first-shuttle { inset: auto; left: calc(50% - 16px); top: calc(43% - 16px); transform: rotate(90deg); }
+.tall[data-first="1"] .sides > .first-shuttle { top: calc(57% - 16px); transform: rotate(-90deg); }
+.tall > svg.wide, .tall .sides > .wide, form:not(.tall) .sides > .tall { display: none; }
+@media (min-width: 900px) {
+  #setup { min-height: 100dvh; max-width: 1360px; padding: 32px 48px; align-content: center; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px 56px; position: relative; isolation: isolate; }
+  #setup::before { content: ""; position: absolute; inset: 12px -24px; grid-column: 2 / 3; background: #d6dde1; border: 1px solid var(--hairline); border-radius: 20px; z-index: -1; }
+  #setup > * { grid-column: 2; }
+  #setup > .head { grid-column: 1; grid-row: 1; align-self: end; align-items: center; }
+  .head select { margin-top: 0; }
+  #setup h1 { font-size: 64px; line-height: 64px; letter-spacing: -.02em; }
+  #setup > .names { grid-column: 1; grid-row: 2 / span 7; }
+  .tall .sides { width: 240px; margin-left: 8px; }
+}
+
+/* Match */
+#match {
+  --court-w: min(66vw, max(50vw, calc((100dvh - 208px) * 2.197)));
+  min-height: 100dvh; overflow: clip; display: grid; gap: 16px 24px; padding: 16px 24px;
+  grid-template: "bar bar bar" auto "l court r" 1fr "call call call" auto / minmax(128px, 1fr) auto minmax(128px, 1fr);
+}
+#bar { grid-area: bar; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#bar p { margin-right: auto; color: var(--text-2); }
+#bar .quiet-btn { height: 40px; padding: 0 16px; }
+.panel {
+  align-self: center; height: calc(var(--court-w) / 2.197 + 16px); min-width: 0; padding: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  background: color-mix(in srgb, var(--soft) 50%, var(--card)); color: var(--ink); border: 0; border-radius: 16px;
+  transition: background-color .15s var(--ease), transform .15s var(--ease), box-shadow .2s var(--ease);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 12px 24px -16px rgb(28 42 48 / .5);
+}
+.panel.serving { background: var(--soft); box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 20px 36px -14px rgb(28 42 48 / .6); }
+.panel:active:not(:disabled) { transform: scale(.98); }
+.panel:disabled { cursor: default; }
+#p0 { grid-area: l; } #p1 { grid-area: r; }
+.panel .who { font-size: 18px; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
+.panel b {
+  position: relative; margin: auto 0; white-space: nowrap;
+  font: 600 clamp(96px, 13vw, 192px)/.8 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+}
+.digit { position: relative; display: inline-block; clip-path: inset(-.06em 0); }
+.digit i { display: inline-block; font-style: normal; }
+.digit i:last-child { position: absolute; inset: 0; }
+#won-title span { display: inline-block; max-width: 100%; }
+.panel.serving b::after { content: ""; position: absolute; left: 0; right: 0; bottom: -16px; height: 4px; background: var(--ink); }
+.panel .add {
+  display: grid; place-items: center; width: 100%; margin-top: 16px; height: 44px; border-radius: 8px;
+  background: var(--action); font-weight: 600; white-space: nowrap;
+}
+.panel:hover .add { background: var(--action-2); }
+
+#court {
+  grid-area: court; place-self: center; position: relative; container-type: size;
+  width: var(--court-w); aspect-ratio: 1340 / 610; margin: 8px;
+  background: var(--mat); outline: 8px solid var(--mat-edge);
+}
+#court > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Court mat: soft sheen on the vinyl and a shadow so it sits on the floor */
+.sides, #court {
+  background-image: linear-gradient(160deg, rgb(255 255 255 / .1), transparent 45%, rgb(0 0 0 / .1));
+  box-shadow: 0 28px 40px -20px rgb(28 42 48 / .55);
+}
+.zone { opacity: .32; }
+/* --x and --y are percent of the court, counted from its left end */
+.player, #shuttle { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqh)); }
+.player svg { position: absolute; width: clamp(32px, 5.2vw, 72px); transform: translate(-50%, -50%) rotate(var(--turn)); overflow: visible; }
+.player.east { --turn: 0deg; } .player.west { --turn: 180deg; }
+.tag {
+  position: absolute; top: clamp(20px, 2.8vw, 40px); left: 0; transform: translateX(-50%);
+  width: max-content; max-width: clamp(88px, 14vw, 176px); padding: 4px 8px; border-radius: 4px;
+  background: var(--team); color: var(--ink); text-align: center; font-size: 16px; line-height: 20px;
+}
+.tag strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag small { display: block; font-size: 14px; line-height: 16px; }
+#shuttle { pointer-events: none; }
+#shuttle svg { position: absolute; width: 32px; transform: translate(-50%, -50%) rotate(var(--aim)) scale(var(--lift, 1)); }
+
+#call { grid-area: call; min-height: 80px; text-align: center; display: grid; justify-items: center; align-content: start; gap: 4px; }
+#say { font-size: 20px; line-height: 28px; font-weight: 500; text-wrap: balance; }
+#note { color: var(--text-2); text-wrap: balance; }
+#next { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: end; margin-top: 12px; }
+#next .field { text-align: left; min-width: 144px; }
+
+/* Win: the result on the left, a shuttle on the back line on the right */
+#won { min-height: 100dvh; background: var(--soft); color: var(--ink); display: grid; grid-template-columns: 1fr 1fr; }
+/* Draw: no side owns the page, both colours share the edge */
+#won.draw { --team: var(--tape); background: linear-gradient(var(--a) 50%, var(--b) 50%) left / 16px 100% no-repeat var(--card); }
+.won-text { align-self: center; padding: 32px clamp(24px, 5vw, 80px); display: grid; gap: 24px; min-width: 0; }
+#won h1 { font-size: clamp(56px, 7vw, 104px); line-height: 1.1; letter-spacing: -.02em; overflow-wrap: break-word; outline: none; }
+#won-score { font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; }
+#won-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#landing { width: 100%; height: 100%; min-height: 0; position: relative; overflow: hidden; }
+#landing svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rank, .name { text-anchor: middle; fill: var(--ink); }
+.rank { font: 600 46px var(--num); }
+.name { font-size: 24px; font-weight: 500; }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+#ask {
+  margin: auto; width: min(400px, calc(100vw - 32px)); padding: 24px;
+  background: var(--card); color: var(--text); border: 1px solid var(--hairline); border-radius: 16px;
+}
+#ask::backdrop { background: rgb(18 70 76 / .7); }
+#ask h2 { font: 600 32px/32px var(--num); }
+#ask p { margin: 8px 0 24px; color: var(--text-2); }
+#ask form { display: flex; flex-wrap: wrap; gap: 8px; }
+:lang(th) #setup h1, :lang(th) #won h1, :lang(th) #ask h2 { line-height: 1.4; }
+
+/* Vertical court: the left side moves to the top, the right side to the bottom */
+#match.tall #court .wide, #court .tall { display: none; }
+#match.tall #court .tall { display: block; }
+#match.tall {
+  grid-template: "bar bar" auto "court l" 1fr "court call" auto "court r" 1fr / auto minmax(0, 560px);
+  justify-content: center; column-gap: 32px;
+}
+#match.tall #court { aspect-ratio: 610 / 1340; width: max(96px, calc((100dvh - 112px) / 2.197)); }
+.tall .player, .tall #shuttle { transform: translate(calc((100 - var(--y)) * 1cqw), calc(var(--x) * 1cqh)); }
+.tall .player.east { --turn: 90deg; } .tall .player.west { --turn: 270deg; }
+.tall .player svg { width: clamp(32px, 5.5dvh, 64px); }
+.tall .tag { top: clamp(16px, 2.4dvh, 28px); max-width: 104px; }
+.tall .player.east .tag { top: auto; bottom: clamp(16px, 2.4dvh, 28px); }
+.tall .panel { height: 100%; flex-direction: row; gap: 24px; padding: 16px 24px; }
+.tall .panel .who { flex: 1; text-align: left; }
+.tall .panel b { margin: 0; font-size: min(176px, 22dvh); }
+.tall .panel .add { width: auto; margin-top: 0; padding: 0 16px; }
+#match.tall #call { align-content: center; }
+
+@media (orientation: portrait) {
+  #match, #match.tall { gap: 12px; padding: 12px 16px; }
+  #match {
+    --court-w: calc(100vw - 48px);
+    grid-template: "bar bar" auto "court court" auto "l r" auto "call call" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .panel { height: auto; min-height: 224px; align-self: stretch; }
+  .panel b { font-size: clamp(88px, 24vw, 192px); }
+  #bar p { flex: 1 0 100%; }
+  #bar .quiet-btn { flex: 1; padding: 0 8px; }
+  #match.tall { grid-template: "bar" auto "l" auto "court" 1fr "r" auto "call" auto / minmax(0, 1fr); }
+  #match.tall #court { width: min(80vw, max(160px, calc((100dvh - 480px) / 2.197))); }
+  #match.tall #call { align-content: start; }
+  .tall .panel { min-height: 0; height: auto; padding: 12px 12px 12px 16px; gap: 16px; }
+  .tall .panel b { font-size: 96px; }
+  .tall .panel.serving b::after { bottom: -8px; }
+  #won { grid-template: minmax(240px, 1fr) auto / 1fr; }
+  #won.draw { background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%) bottom / 100% 16px no-repeat var(--card); }
+  #landing { order: -1; }
+  .won-text { align-self: start; padding: 32px 24px; }
+}
+@media (max-width: 480px) {
+  .sides input { padding: 0 8px; height: 40px; }
+  #match:not(.tall) .tag { font-size: 13px; line-height: 16px; padding: 0 4px; top: 16px; }
+  #match:not(.tall) .tag small { font-size: 12px; line-height: 14px; }
+  #match:not(.tall) #shuttle svg { width: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<form id="setup" novalidate>
+  <div class="head">
+    <a class="back" href="index.html"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="sports">All sports</span></a>
+    <h1 data-t="title">New badminton match</h1>
+    <select name="lang" aria-label="Language / ภาษา">
+      <option value="en" lang="en">English</option>
+      <option value="th" lang="th">ไทย</option>
+    </select>
+  </div>
+  <fieldset>
+    <legend data-t="type">Match type</legend>
+    <div class="choices">
+      <label><input type="radio" name="type" value="singles" checked><span data-t="singles">Singles</span></label>
+      <label><input type="radio" name="type" value="doubles"><span data-t="doubles">Doubles</span></label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend data-t="view">Court view</legend>
+    <div class="choices">
+      <label><input type="radio" name="view" value="wide"><span data-t="wide">Horizontal</span></label>
+      <label><input type="radio" name="view" value="tall"><span data-t="tall">Vertical</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="names">
+    <legend data-t="names">Player names</legend>
+    <div class="sides">
+      <svg class="wide" viewBox="0 0 1340 610" aria-hidden="true"><use href="#tape"/></svg>
+      <svg class="tall" viewBox="0 0 610 1340" aria-hidden="true"><use href="#tape" transform="translate(610 0) rotate(90)"/></svg>
+      <svg class="first-shuttle" viewBox="-12 -12 24 24" aria-hidden="true"><use href="#birdie"/></svg>
+      <div class="t0">
+        <input type="text" name="n00" maxlength="20" placeholder="Player 1" aria-label="Side 1, player 1" autocomplete="off">
+        <input type="text" name="n01" maxlength="20" placeholder="Player 2" aria-label="Side 1, player 2" autocomplete="off" class="dbl">
+      </div>
+      <div class="t1">
+        <input type="text" name="n10" maxlength="20" placeholder="Player 3" aria-label="Side 2, player 1" autocomplete="off">
+        <input type="text" name="n11" maxlength="20" placeholder="Player 4" aria-label="Side 2, player 2" autocomplete="off" class="dbl">
+      </div>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend data-t="first">Side that serves first</legend>
+    <div class="choices">
+      <label class="t0"><input type="radio" name="first" value="0" checked><span id="first0"></span></label>
+      <label class="t1"><input type="radio" name="first" value="1"><span id="first1"></span></label>
+    </div>
+    <div class="pair dbl">
+      <label class="field"><span data-t="srv">First server</span> <select id="srv0"></select></label>
+      <label class="field"><span data-t="rcv">First receiver</span> <select id="rcv0"></select></label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend data-t="points">Points to win a game</legend>
+    <div class="choices">
+      <label><input type="radio" name="points" value="11"><span>11</span></label>
+      <label><input type="radio" name="points" value="15"><span>15</span></label>
+      <label><input type="radio" name="points" value="21" checked><span>21</span></label>
+      <label><input type="radio" name="points" value="other"><span data-t="other">Other</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="limits">
+    <label class="field" id="custom" hidden><span data-t="target">Points target</span>
+      <input type="number" name="target" min="1" max="99" value="21" inputmode="numeric">
+    </label>
+    <label class="field"><span><span data-t="cap">Highest possible score</span><small data-t="capHint">Win by 2 points, or reach this score first</small></span>
+      <input type="number" name="cap" min="1" max="199" value="30" inputmode="numeric">
+    </label>
+  </fieldset>
+  <fieldset>
+    <legend data-t="length">Match length</legend>
+    <div class="choices">
+      <label><input type="radio" name="games" value="1" checked><span data-t="g1">1 game</span></label>
+      <label><input type="radio" name="games" value="2"><span data-t="g2">2 games</span></label>
+      <label><input type="radio" name="games" value="3"><span data-t="g3">Best of 3</span></label>
+    </div>
+  </fieldset>
+  <p id="error" role="alert" hidden></p>
+  <button class="main-btn" data-t="start">Start match</button>
+</form>
+
+<main id="match" hidden>
+  <div id="bar">
+    <p id="info"></p>
+    <button class="quiet-btn" id="undo" type="button" data-t="undo">Undo</button>
+    <button class="quiet-btn" id="turn" type="button" data-t="turn">Turn court</button>
+    <button class="quiet-btn" id="reset" type="button" data-t="end">End match</button>
+  </div>
+  <button class="panel" id="p0" type="button"><span class="who"></span><b></b><span class="add" data-t="add">Add point</span></button>
+  <div id="court">
+    <!-- Units are centimetres: 13.4 m by 6.1 m -->
+    <svg class="wide" viewBox="0 0 1340 610" aria-hidden="true">
+      <g id="lines">
+        <rect class="zone" id="zs"/><rect class="zone" id="zr"/>
+        <g id="tape"><g fill="none" stroke="#f4f4ef" stroke-width="5">
+          <rect x="2.5" y="2.5" width="1335" height="605"/>
+          <path d="M0 46H1340M0 564H1340M76 0V610M1264 0V610M472 0V610M868 0V610M0 305H472M868 305H1340"/>
+        </g>
+        <path d="M670 -14V624" stroke="#171717" stroke-width="12"/>
+        <path d="M670 -14V624" stroke="#f4f4ef" stroke-width="5" stroke-dasharray="5 5"/></g>
+        <line id="aim" stroke="#fff" stroke-width="5" stroke-dasharray="4 16" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <svg class="tall" viewBox="0 0 610 1340" aria-hidden="true"><use href="#lines" transform="translate(610 0) rotate(90)"/></svg>
+    <div id="players"></div>
+    <div id="shuttle" aria-hidden="true">
+      <svg viewBox="-12 -12 24 24"><g id="birdie"><path d="M-10 -8L5 -3V3L-10 8Z" fill="#fff" stroke="#171717"/><path d="M-9 -3L5 -1M-9 3L5 1M-4 -6V6" stroke="#171717" stroke-width=".8"/><path d="M5 -4a4 4 0 0 1 0 8Z" fill="#f2b46d" stroke="#171717"/></g></svg>
+    </div>
+  </div>
+  <button class="panel" id="p1" type="button"><span class="who"></span><b></b><span class="add" data-t="add">Add point</span></button>
+  <div id="call">
+    <p id="say" role="status"></p>
+    <p id="note"></p>
+    <div id="next" hidden>
+      <label class="field dbl2"><span data-t="srv">First server</span> <select id="srv1"></select></label>
+      <label class="field dbl2"><span data-t="rcv">First receiver</span> <select id="rcv1"></select></label>
+      <button class="main-btn" id="go" type="button"></button>
+    </div>
+  </div>
+</main>
+
+<main id="won" hidden>
+  <div class="won-text">
+    <h1 id="won-title" tabindex="-1"></h1>
+    <p id="won-score"></p>
+    <div id="won-buttons">
+      <button class="main-btn" id="home" type="button" data-t="home">Back to start</button>
+      <button class="quiet-btn" id="undo-win" type="button" data-t="undoWin">Undo last point</button>
+    </div>
+  </div>
+  <div id="landing" role="img">
+    <!-- The shuttle drops on the line, then the podium rises. Wall and floor are drawn far past the box to fill any screen. -->
+    <svg viewBox="0 0 620 600">
+      <defs>
+        <linearGradient id="cork"><stop stop-color="#fff"/><stop offset="1" stop-color="#cfcdc4"/></linearGradient>
+        <clipPath id="above-floor"><path d="M-900 -1500H1600V480H-900Z"/></clipPath>
+        <!-- Players stand on 0,0 -->
+        <g id="body">
+          <path d="M-10 -56L-12 -8M10 -56L12 -8" stroke="#e8b48c" stroke-width="11"/>
+          <path d="M-22 0V-6Q-20 -12 -8 -11V0ZM22 0V-6Q20 -12 8 -11V0Z" fill="#fff" stroke="#171717" stroke-width="1.5"/>
+          <path d="M-20 -82H20L22 -50H4L0 -62L-4 -50H-22Z" fill="#171717"/>
+          <path d="M-5 -134H5V-120H-5Z" fill="#e8b48c"/>
+          <path d="M-22 -121Q0 -130 22 -121L20 -78H-20Z" style="fill:var(--team)" stroke="#171717" stroke-width="2"/>
+          <circle cy="-147" r="16" fill="#e8b48c"/><path d="M-16 -147A16 16 0 0 1 16 -147Q8 -158 -16 -147Z" fill="#171717"/>
+          <circle cx="-5.5" cy="-145" r="1.8" fill="#171717"/><circle cx="5.5" cy="-145" r="1.8" fill="#171717"/>
+          <path d="M-9 -123L0 -103L9 -123" fill="none" stroke="#b03f29" stroke-width="3"/>
+        </g>
+        <g id="racket"><path d="M0 0V-34" stroke="#171717" stroke-width="4"/><ellipse cy="-53" rx="14" ry="19" fill="#ffffff55" stroke="#fff" stroke-width="3"/></g>
+        <g id="cheer">
+          <use href="#racket" transform="translate(31 -172) rotate(12)"/>
+          <path d="M-20 -115L-38 -140L-31 -172M20 -115L38 -140L31 -172" fill="none" stroke="#e8b48c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+          <use href="#body"/><path d="M-6 -139Q0 -131 6 -139Z" fill="#171717"/><circle cy="-99" r="7" fill="#f2c94c" stroke="#171717" stroke-width="1.5"/>
+        </g>
+        <g id="stand">
+          <use href="#racket" transform="translate(31 -76) rotate(164)"/>
+          <path d="M-21 -115L-30 -96L-28 -74M21 -115L30 -96L31 -74" fill="none" stroke="#e8b48c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+          <use href="#body"/><path d="M-5 -138Q0 -135 5 -138" fill="none" stroke="#171717" stroke-width="1.8"/><circle cy="-99" r="7" fill="#d5d9d4" stroke="#171717" stroke-width="1.5"/>
+        </g>
+      </defs>
+      <path d="M-900 -1500H1600V420H-900Z" fill="#175f46"/><path d="M-900 420H1600V2000H-900Z" fill="#1f7a5a"/>
+      <path d="M-900 553H1600" stroke="#f4f4ef" stroke-width="10"/>
+      <g clip-path="url(#above-floor)">
+        <g id="second"><g class="people"></g><path d="M72 354H302V540H72Z" fill="#dfe1da"/><path d="M72 354H302V364H72Z" style="fill:var(--team)"/>
+          <text class="rank" x="187" y="402">Second place</text><text class="name" x="187" y="432"></text><text class="name" x="187" y="460"></text></g>
+        <g id="first"><g id="level"><g class="people"></g><path d="M302 280H548V540H302Z" fill="#f4f4ef"/><path d="M302 280H548V290H302Z" style="fill:var(--team)"/>
+          <text class="rank" x="425" y="336">First place</text><text class="name" x="425" y="370"></text><text class="name" x="425" y="398"></text></g></g>
+      </g>
+      <ellipse id="ring" cx="256" cy="553" rx="10" ry="3" fill="none" stroke="#f4f4ef" stroke-width="4" opacity="0"/>
+      <ellipse id="shade" cx="310" cy="553" rx="63" ry="6" opacity=".3"/>
+      <g id="bird" transform="translate(256 540.3)"><g id="spin" transform="rotate(63.75)"><g transform="scale(.5)">
+          <path d="M-49 -120L-102.5 -187.5Q-100.5 -211.5 -87.5 -211.5Q-74.5 -211.5 -72.5 -187.5Z" fill="#b9bdb6"/><path d="M-21 -38L-84 -201.5" stroke="#a3a8a0" stroke-width="3"/>
+          <path d="M49 -120L72.5 -187.5Q74.5 -211.5 87.5 -211.5Q100.5 -211.5 102.5 -187.5Z" fill="#b9bdb6"/><path d="M21 -38L84 -201.5" stroke="#a3a8a0" stroke-width="3"/>
+          <path d="M-35 -120L-77.5 -199.5Q-75.5 -223.5 -62.5 -223.5Q-49.5 -223.5 -47.5 -199.5Z" fill="#b9bdb6"/><path d="M-15 -38L-60 -213.5" stroke="#a3a8a0" stroke-width="3"/>
+          <path d="M35 -120L47.5 -199.5Q49.5 -223.5 62.5 -223.5Q75.5 -223.5 77.5 -199.5Z" fill="#b9bdb6"/><path d="M15 -38L60 -213.5" stroke="#a3a8a0" stroke-width="3"/>
+          <path d="M-21 -120L-52.5 -207.5Q-50.5 -231.5 -37.5 -231.5Q-24.5 -231.5 -22.5 -207.5Z" fill="#b9bdb6"/><path d="M-9 -38L-36 -221.5" stroke="#a3a8a0" stroke-width="3"/>
+          <path d="M21 -120L22.5 -207.5Q24.5 -231.5 37.5 -231.5Q50.5 -231.5 52.5 -207.5Z" fill="#b9bdb6"/><path d="M9 -38L36 -221.5" stroke="#a3a8a0" stroke-width="3"/>
+          <path d="M-7 -120L-27.5 -211.5Q-25.5 -235.5 -12.5 -235.5Q0.5 -235.5 2.5 -211.5Z" fill="#b9bdb6"/><path d="M-3 -38L-12 -225.5" stroke="#a3a8a0" stroke-width="3"/>
+          <path d="M7 -120L-2.5 -211.5Q-0.5 -235.5 12.5 -235.5Q25.5 -235.5 27.5 -211.5Z" fill="#b9bdb6"/><path d="M3 -38L12 -225.5" stroke="#a3a8a0" stroke-width="3"/>
+          <path d="M-56 -120L-115 -180Q-113 -204 -100 -204Q-87 -204 -85 -180Z" fill="#dfe1da"/><path d="M-24 -38L-96 -194" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M56 -120L85 -180Q87 -204 100 -204Q113 -204 115 -180Z" fill="#dfe1da"/><path d="M24 -38L96 -194" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M-42 -120L-90 -194Q-88 -218 -75 -218Q-62 -218 -60 -194Z" fill="#dfe1da"/><path d="M-18 -38L-72 -208" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M42 -120L60 -194Q62 -218 75 -218Q88 -218 90 -194Z" fill="#dfe1da"/><path d="M18 -38L72 -208" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M-28 -120L-65 -204Q-63 -228 -50 -228Q-37 -228 -35 -204Z" fill="#f4f4ef"/><path d="M-12 -38L-48 -218" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M28 -120L35 -204Q37 -228 50 -228Q63 -228 65 -204Z" fill="#f4f4ef"/><path d="M12 -38L48 -218" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M-14 -120L-40 -210Q-38 -234 -25 -234Q-12 -234 -10 -210Z" fill="#f4f4ef"/><path d="M-6 -38L-24 -224" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M14 -120L10 -210Q12 -234 25 -234Q38 -234 40 -210Z" fill="#f4f4ef"/><path d="M6 -38L24 -224" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M0 -120L-15 -212Q-13 -236 0 -236Q13 -236 15 -212Z" fill="#f4f4ef"/><path d="M0 -38L0 -226" stroke="#c9ccc5" stroke-width="3"/>
+          <path d="M-46 -96Q0 -84 46 -96M-56 -120Q0 -106 56 -120" fill="none" stroke="#8d938b" stroke-width="3"/>
+          <path d="M-28 -40H28V-12A28 26 0 0 1 -28 -12Z" fill="url(#cork)"/><path d="M-28 -40H28V-30H-28Z" style="fill:var(--team)"/>
+      </g></g></g>
+    </svg>
+  </div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+</main>
+
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title" data-t="askTitle">End this match?</h2>
+  <p id="ask-score"></p>
+  <form method="dialog">
+    <button class="main-btn" value="keep" autofocus data-t="keep">Keep playing</button>
+    <button class="quiet-btn" value="end" data-t="end">End match</button>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.1/gsap.min.js" integrity="sha512-VMHB/Dy1/3d+djJPdMhxbplbZgbfPNHy+yWCxB1MSrwUEcNE+gnviL/DwlGsh9wwobnRTiQc6ChK2ZoJamshXA==" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" integrity="sha512-iQm+98iC0GFeTtS7vy5anbTA3F5cC4tbqJTZ2UhtLjsQRIhfnj1TnlpborezgZbjc8buZD7QLVx1u773OnAeYQ==" crossorigin="anonymous"></script>
+<script>
+// Badminton scoring rules. No page code here.
+// A match is a setup plus a log. Replay the log to get the state, so undo = drop last entry.
+//
+// setup: { doubles, target, cap, games, names: [[a, b], [c, d]] }
+// log:   { start: [side, serverPlayer, receiverPlayer] }  starts a game
+//        0 or 1                                           that side won the rally
+function replay(setup, log) {
+  const st = {
+    phase: 'ready',            // ready | play | between | done
+    score: [0, 0], wins: [0, 0], finished: [],
+    serving: 0,                // side that serves
+    left: 0,                   // side on the left of the court
+    court: [[0, 1], [0, 1]],   // per side: [player in right court, player in left court]
+    winner: null, changedEnds: false,   // done with no winner: a draw, 1 game each
+  };
+  const need = Math.floor(setup.games / 2) + 1;   // 1 of 1, 2 of 2, 2 of 3
+  const half = Math.ceil(setup.target / 2);
+  let midChange = false;
+
+  for (const entry of log) {
+    st.changedEnds = false;
+    if (entry.start) {
+      const [side, server, receiver] = entry.start;
+      if (st.finished.length) { st.left = 1 - st.left; st.changedEnds = true; }
+      st.score = [0, 0];
+      st.serving = side;
+      st.court[side] = [server, 1 - server];      // score 0 is even: both start in the right court
+      st.court[1 - side] = [receiver, 1 - receiver];
+      st.winner = null;
+      st.phase = 'play';
+      continue;
+    }
+    if (st.phase !== 'play') continue;
+
+    const w = entry;
+    st.score[w]++;
+    // Servers win: same server, pair swap courts. Receivers win: they serve, nobody moves.
+    if (w === st.serving) st.court[w].reverse();
+    else st.serving = w;
+
+    const [us, them] = [st.score[w], st.score[1 - w]];
+    if ((us >= setup.target && us - them >= 2) || us >= setup.cap) {
+      st.wins[w]++;
+      st.finished.push([...st.score]);
+      st.winner = w;
+      st.phase = st.wins[w] === need || st.finished.length === setup.games ? 'done' : 'between';
+      if (st.phase === 'done' && st.wins[0] === st.wins[1]) st.winner = null;
+    } else if (setup.games === 3 && st.finished.length === 2 && !midChange && us === half) {
+      midChange = true;                           // deciding game: change ends halfway
+      st.left = 1 - st.left;
+      st.changedEnds = true;
+    }
+  }
+
+  // Even score serves from the right court, odd from the left. Receiver is in the same-named
+  // court on the other side, which is diagonal because the sides face each other.
+  st.odd = st.score[st.serving] % 2;
+  const at = side => (setup.doubles ? st.court[side][st.odd] : 0);
+  st.server = at(st.serving);
+  st.receiver = at(1 - st.serving);
+  return st;
+}
+
+// Which court (0 right, 1 left) a player stands in.
+function courtOf(setup, st, side, player) {
+  return setup.doubles ? st.court[side].indexOf(player) : st.odd;
+}
+const $ = id => document.getElementById(id);
+const form = $('setup'), f = form.elements;
+const KEY = 'badminton-match';
+const CAPS = { 11: 15, 15: 21, 21: 30 };   // 15 and 21 are BWF caps
+let match = null;                          // { setup, log }
+
+/* ---------- Language: English or Thai ---------- */
+const T = {
+  en: {
+    sports: 'All sports', title: 'New badminton match', type: 'Match type', singles: 'Singles', doubles: 'Doubles',
+    view: 'Court view', wide: 'Horizontal', tall: 'Vertical', names: 'Player names',
+    first: 'Side that serves first', srv: 'First server', rcv: 'First receiver',
+    points: 'Points to win a game', other: 'Other', target: 'Points target',
+    cap: 'Highest possible score', capHint: 'Win by 2 points, or reach this score first',
+    length: 'Match length', g1: '1 game', g2: '2 games', g3: 'Best of 3', start: 'Start match',
+    undo: 'Undo', turn: 'Turn court', end: 'End match', add: 'Add point',
+    home: 'Back to start', undoWin: 'Undo last point', askTitle: 'End this match?', keep: 'Keep playing',
+    player: n => `Player ${n}`, side: (s, p) => `Side ${s}, player ${p}`,
+    errTarget: 'Set the points target to a whole number from 1 to 99.',
+    errCap: min => `Set the highest possible score to a whole number from ${min} to 199.`,
+    askNone: 'No points yet. You will go back to the start page.',
+    askScore: (a, b) => `${a}, ${b}. This score will be deleted.`,
+    joint: 'Joint first', second: 'Second place', firstPlace: 'First place',
+    draw: 'It’s a draw', congrats: n => `Congratulations, ${n}`, drawScore: g => `1 game each: ${g}`,
+    won1: g => `You won ${g}`, wonN: (a, b, g) => `You won ${a} games to ${b}: ${g}`,
+    addTo: (n, s) => `Add point to ${n}. Score ${s}`,
+    info: (now, games, to) => (games > 1 ? `Game ${now} of ${games}, first to ${to}` : `First to ${to}`),
+    finished: p => `. Finished: ${p}`, serves: 'Serves', receives: 'Receives',
+    say: (a, b, odd) => `${a} serves to ${b} from the ${odd ? 'left' : 'right'} court`,
+    why: (n, odd) => `${n} is ${odd ? 'odd, so the serve is from the left' : 'even, so the serve is from the right'}`,
+    changeNow: why => `Change ends now. ${why}.`,
+    gameWon: (team, dbl, n) => `${team} ${dbl ? 'win' : 'wins'} game ${n}`,
+    between: dbl => (dbl ? 'Change ends. The winners serve first. Pick who serves and who receives.' : 'Change ends. The winner serves first.'),
+    startGame: n => `Start game ${n}`,
+  },
+  th: {
+    sports: 'กีฬาทั้งหมด', title: 'แมตช์แบดมินตันใหม่', type: 'ประเภทการแข่งขัน', singles: 'ประเภทเดี่ยว', doubles: 'ประเภทคู่',
+    view: 'มุมมองสนาม', wide: 'แนวนอน', tall: 'แนวตั้ง', names: 'ชื่อผู้เล่น',
+    first: 'ฝั่งที่เสิร์ฟก่อน', srv: 'ผู้เสิร์ฟคนแรก', rcv: 'ผู้รับคนแรก',
+    points: 'คะแนนที่ชนะเกม', other: 'อื่นๆ', target: 'คะแนนเป้าหมาย',
+    cap: 'คะแนนสูงสุด', capHint: 'ต้องชนะห่าง 2 คะแนน หรือถึงคะแนนนี้ก่อน',
+    length: 'จำนวนเกม', g1: '1 เกม', g2: '2 เกม', g3: 'ชนะ 2 ใน 3 เกม', start: 'เริ่มการแข่งขัน',
+    undo: 'ย้อนกลับ', turn: 'หมุนสนาม', end: 'จบการแข่งขัน', add: 'เพิ่มคะแนน',
+    home: 'กลับหน้าแรก', undoWin: 'ยกเลิกคะแนนล่าสุด', askTitle: 'จบการแข่งขันนี้ไหม', keep: 'เล่นต่อ',
+    player: n => `ผู้เล่น ${n}`, side: (s, p) => `ฝั่ง ${s} ผู้เล่น ${p}`,
+    errTarget: 'ใส่คะแนนเป้าหมายเป็นจำนวนเต็มตั้งแต่ 1 ถึง 99',
+    errCap: min => `ใส่คะแนนสูงสุดเป็นจำนวนเต็มตั้งแต่ ${min} ถึง 199`,
+    askNone: 'ยังไม่มีคะแนน จะกลับไปหน้าแรก',
+    askScore: (a, b) => `${a}, ${b} คะแนนนี้จะถูกลบ`,
+    joint: 'ร่วมอันดับ 1', second: 'อันดับ 2', firstPlace: 'อันดับ 1',
+    draw: 'เสมอกัน', congrats: n => `ยินดีด้วย ${n}`, drawScore: g => `ชนะคนละ 1 เกม: ${g}`,
+    won1: g => `ชนะ ${g}`, wonN: (a, b, g) => `ชนะ ${a} ต่อ ${b} เกม: ${g}`,
+    addTo: (n, s) => `เพิ่มคะแนนให้ ${n} ตอนนี้ ${s} คะแนน`,
+    info: (now, games, to) => (games > 1 ? `เกมที่ ${now} จาก ${games} เกม เล่นถึง ${to} คะแนน` : `เล่นถึง ${to} คะแนน`),
+    finished: p => ` จบแล้ว: ${p}`, serves: 'เสิร์ฟ', receives: 'รับ',
+    say: (a, b, odd) => `${a} เสิร์ฟให้ ${b} จากคอร์ต${odd ? 'ซ้าย' : 'ขวา'}`,
+    why: (n, odd) => `${n} เป็นเลข${odd ? 'คี่ จึงเสิร์ฟจากคอร์ตซ้าย' : 'คู่ จึงเสิร์ฟจากคอร์ตขวา'}`,
+    changeNow: why => `เปลี่ยนแดนตอนนี้ ${why}`,
+    gameWon: (team, dbl, n) => `${team} ชนะเกมที่ ${n}`,
+    between: dbl => (dbl ? 'เปลี่ยนแดน ฝ่ายที่ชนะเสิร์ฟก่อน เลือกผู้เสิร์ฟและผู้รับ' : 'เปลี่ยนแดน ผู้ชนะเสิร์ฟก่อน'),
+    startGame: n => `เริ่มเกมที่ ${n}`,
+  },
+};
+const LANG_KEY = 'badminton-lang';
+let lang = 'en';
+try { if (localStorage.getItem(LANG_KEY) === 'th') lang = 'th'; } catch { /* storage blocked: English */ }
+const t = (key, ...args) => { const v = T[lang][key]; return typeof v === 'function' ? v(...args) : v; };
+function setLang(next) {
+  lang = next;
+  try { localStorage.setItem(LANG_KEY, lang); } catch { /* storage blocked: still switches */ }
+  document.documentElement.lang = lang;
+  f.lang.value = lang;
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+}
+
+/* ---------- Motion ---------- */
+// GSAP only decorates. Without it, or with reduced motion, everything jumps to its final place.
+const moves = () => !!window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+window.gsap?.ticker.lagSmoothing(0);          // slow phones skip frames and still finish on time
+// Lenis smooths the wheel and the glide to the start button. Touch scroll stays native.
+const lenis = window.Lenis ? new Lenis({ autoRaf: true }) : null;
+function goTop() {
+  if (!lenis) return scrollTo(0, 0);
+  lenis.resize();                             // the page just changed height
+  lenis.scrollTo(0, { immediate: true, force: true });
+}
+function showEnd(el) {
+  if (!lenis) return el.scrollIntoView({ block: 'end' });
+  lenis.resize();
+  const end = el.getBoundingClientRect().bottom + scrollY - innerHeight + 12;
+  if (end > scrollY) lenis.scrollTo(end);
+}
+
+// rollScore and splitWords are small plain-JS versions of Counter and SplitText from React Bits,
+// github.com/DavidHDev/react-bits, Copyright (c) 2026 David Haz. MIT + Commons Clause: fine as part
+// of this website, not to be sold or shared as separate components. Full text: LICENSE.md there.
+function rollScore(el, now, animate) {
+  const old = el.dataset.score;
+  el.dataset.score = now;
+  if (old === String(now)) return;
+  el.roll?.kill();
+  el.textContent = now;
+  if (!animate || old === undefined || !moves()) return;
+  const to = String(now), from = old.padStart(to.length, ' ').slice(-to.length);
+  const way = now > +old ? 110 : -110;        // up for a point, down for an undo
+  el.replaceChildren(...[...to].map((digit, i) => {
+    if (digit === from[i]) return digit;
+    const box = document.createElement('span');
+    box.className = 'digit';
+    box.innerHTML = `<i>${digit}</i><i>${from[i]}</i>`;
+    return box;
+  }));
+  el.roll = gsap.timeline({ defaults: { duration: .5, ease: 'power3.out' }, onComplete() { el.textContent = now; } })
+    .from(el.querySelectorAll('i:first-child'), { yPercent: way }, 0)
+    .to(el.querySelectorAll('i:last-child'), { yPercent: -way }, 0);
+}
+function splitWords(el) {
+  el.replaceChildren(...el.textContent.split(/(\s+)/).map(word => {
+    if (!word.trim()) return word;
+    const span = document.createElement('span');
+    span.textContent = word;
+    return span;
+  }));
+  return el.children;
+}
+
+// Every button pops when it is clicked. On a score card the "Add point" button pops.
+document.addEventListener('click', e => {
+  const btn = e.target.closest('button'), pick = e.target.closest('.choices input');
+  const el = pick ? pick.nextElementSibling : btn?.querySelector('.add') || btn;
+  if (el && moves()) el.animate({ scale: [.94, 1.08, 1] }, { duration: 280, easing: 'ease-out' });
+});
+
+/* ---------- Court view ---------- */
+
+const VIEW_KEY = 'badminton-view';
+let tall;                                  // true when the court is vertical
+function showView(view) {
+  tall = view === 'tall';
+  form.classList.toggle('tall', tall);
+  $('match').classList.toggle('tall', tall);
+  f.view.value = view;
+}
+function setView(view) {
+  try { localStorage.setItem(VIEW_KEY, view); } catch { /* storage blocked: view still changes */ }
+  showView(view);
+}
+
+/* ---------- Setup ---------- */
+const isDoubles = () => f.type.value === 'doubles';
+const nameOf = (s, p) => f[`n${s}${p}`].value.trim() || f[`n${s}${p}`].placeholder;
+const formNames = () => [0, 1].map(s => [0, 1].map(p => nameOf(s, p)));
+
+// Fill a select with players, keep the choice if it is still there.
+function fill(sel, names, sides, doubles) {
+  const old = sel.value;
+  sel.replaceChildren(...sides.flatMap(s => (doubles ? [0, 1] : [0]).map(p => new Option(names[s][p], `${s}${p}`))));
+  if ([...sel.options].some(o => o.value === old)) sel.value = old;
+}
+function fillReceivers(srv, rcv, names, doubles) {
+  fill(rcv, names, [1 - srv.value[0]], doubles);
+}
+function refreshForm() {
+  const dbl = isDoubles();
+  [[0, 0, 1], [0, 1, 2], [1, 0, dbl ? 3 : 2], [1, 1, 4]].forEach(([s, p, n]) => {
+    f[`n${s}${p}`].placeholder = t('player', n);   // also the name when the box is left empty
+    f[`n${s}${p}`].setAttribute('aria-label', t('side', s + 1, p + 1));
+  });
+  form.querySelectorAll('.dbl').forEach(el => { el.hidden = !dbl; });
+  form.dataset.first = f.first.value;      // the shuttle waits on the serving side
+  $('custom').hidden = f.points.value !== 'other';
+  const names = formNames();
+  [0, 1].forEach(s => { $(`first${s}`).textContent = dbl ? names[s].join(' & ') : names[s][0]; });
+  fill($('srv0'), names, [+f.first.value], dbl);
+  fillReceivers($('srv0'), $('rcv0'), names, dbl);
+}
+form.addEventListener('input', e => {
+  if (e.target.name === 'view') setView(e.target.value);
+  if (e.target.name === 'lang') setLang(e.target.value);
+  if (e.target.name === 'points' && CAPS[f.points.value]) f.cap.value = CAPS[f.points.value];
+  if (e.target.name === 'target' || (e.target.name === 'points' && f.points.value === 'other')) {
+    f.cap.value = CAPS[f.target.value] || (+f.target.value || 0) + 6;
+  }
+  refreshForm();
+});
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const target = +(f.points.value === 'other' ? f.target.value : f.points.value);
+  const cap = +f.cap.value;
+  const bad = !Number.isInteger(target) || target < 1 || target > 99 ? t('errTarget')
+    : !Number.isInteger(cap) || cap < target || cap > 199 ? t('errCap', target) : '';
+  $('error').textContent = bad;
+  $('error').hidden = !bad;
+  if (bad) return;
+  match = {
+    setup: { doubles: isDoubles(), target, cap, games: +f.games.value, names: formNames() },
+    log: [startEntry($('srv0'), $('rcv0'))],
+  };
+  render();
+  goTop();
+});
+const startEntry = (srv, rcv) => ({ start: [+srv.value[0], +srv.value[1], +rcv.value[1]] });
+
+/* ---------- Match ---------- */
+function push(entry) { match.log.push(entry); render(); }
+[0, 1].forEach(pos => {
+  // pos 0 is the left panel
+  $(`p${pos}`).onclick = () => { const l = replay(match.setup, match.log).left; push(pos === 0 ? l : 1 - l); };
+});
+$('undo').onclick = $('undo-win').onclick = () => { match.log.pop(); render(); };
+$('home').onclick = () => endMatch();
+$('turn').onclick = () => {
+  const court = $('court'), long = () => Math.max(court.offsetWidth, court.offsetHeight);
+  const centre = () => { const r = court.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  if (window.gsap) { gsap.killTweensOf(court); gsap.set(court, { clearProps: 'all' }); }
+  const size = long(), [x, y] = centre();
+  setView(tall ? 'wide' : 'tall');
+  render();
+  if (!moves()) return;
+  // Start from the old place, size and direction, then turn into the new one.
+  const [x2, y2] = centre();
+  gsap.from(court, { x: x - x2, y: y - y2, scale: size / long(), rotation: tall ? -90 : 90, zIndex: 1, duration: .7, ease: 'power3.inOut', clearProps: 'all' });
+};
+$('go').onclick = () => push(startEntry($('srv1'), $('rcv1')));
+$('srv1').onchange = () => fillReceivers($('srv1'), $('rcv1'), match.setup.names, match.setup.doubles);
+$('reset').onclick = () => {
+  const st = replay(match.setup, match.log);
+  // Own dialog, because some in-app browsers block confirm().
+  const name = s => match.setup.names[s].slice(0, match.setup.doubles ? 2 : 1).join(' & ');
+  $('ask-score').textContent = match.log.length < 2 ? t('askNone')
+    : t('askScore', `${name(st.left)}: ${st.score[st.left]}`, `${name(1 - st.left)}: ${st.score[1 - st.left]}`);
+  $('ask').returnValue = '';
+  $('ask').showModal();
+};
+$('ask').onclose = () => { if ($('ask').returnValue === 'end') endMatch(); };
+function endMatch() {
+  match = null;
+  render();
+  goTop();
+}
+
+// Centre of a service court in court units. Left side faces right, so its right court is the lower one.
+function spot(onLeft, court, deep) {
+  const y = (court === 0) === onLeft ? 440 : 170;
+  const x = deep ? 180 : 365;
+  return [onLeft ? x : 1340 - x, y];
+}
+const at = ([x, y]) => ({ '--x': x / 13.4, '--y': y / 6.1 });
+function place(el, pos, glide) {
+  if (window.gsap) gsap.killTweensOf(el);
+  if (glide && moves()) gsap.to(el, { ...at(pos), duration: .5, ease: 'power3.out' });
+  else for (const [k, v] of Object.entries(at(pos))) el.style.setProperty(k, v);
+}
+function zone(el, onLeft, court, doubles, colour) {
+  const x = doubles ? 76 : 0, w = 472 - x;
+  const low = (court === 0) === onLeft;
+  const h = doubles ? 305 : 259;
+  const attrs = { x: onLeft ? x : 868, y: low ? 305 : 305 - h, width: w, height: h };
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  el.style.fill = colour;
+}
+
+const tokens = [0, 1].map(s => [0, 1].map(() => {
+  const el = document.createElement('div');
+  el.className = 'player';
+  // Player seen from above, facing right, racket in right hand
+  el.innerHTML = `<svg viewBox="-30 -30 60 60" aria-hidden="true">
+    <path d="M6 20L20 25" stroke="#fff" stroke-width="3"/>
+    <ellipse cx="29" cy="28" rx="10" ry="7.5" transform="rotate(20 29 28)" fill="#ffffff55" stroke="#fff" stroke-width="2.5"/>
+    <path d="M0 18Q10 24 13 22M0 -18Q12 -20 15 -12" stroke="#e8b48c" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <ellipse rx="11" ry="22" style="fill:var(--team)" stroke="#171717" stroke-width="2"/>
+    <circle cx="2" r="10" fill="#171717"/><path d="M8 -7A10 10 0 0 1 8 7Z" fill="#e8b48c"/></svg>
+    <div class="tag"><strong></strong><small></small></div>`;
+  el.classList.add(`t${s}`);
+  $('players').append(el);
+  return el;
+}));
+
+let lastServe = '', flight, landing;
+function flyShuttle(from, to, key) {
+  const el = $('shuttle');
+  flight?.kill();
+  // Rest just in front of the server, towards the net.
+  const rest = [from[0] + (from[0] < 670 ? 80 : -80), from[1]];
+  place(el, rest);
+  const angle = Math.atan2(to[1] - rest[1], to[0] - rest[0]) * 180 / Math.PI + (tall ? 90 : 0);
+  el.style.setProperty('--aim', `${angle}deg`);
+  el.style.opacity = 1;
+  el.style.setProperty('--lift', 1);
+  if (key === lastServe) return;
+  lastServe = key;
+  if (!moves()) return;
+  // A shuttle leaves fast and slows down in the air. It grows while it is high.
+  flight = gsap.timeline({ delay: .5 })
+    .to(el, { ...at(to), duration: .9, ease: 'power3.out' })
+    .to(el, { '--lift': 1.6, duration: .35, ease: 'power2.out' }, 0)
+    .to(el, { '--lift': 1, duration: .5, ease: 'power2.in' }, .35)
+    .to(el, { opacity: 0, duration: .15 })
+    .set(el, at(rest))
+    .to(el, { opacity: 1, duration: .2 });
+}
+
+// Winners on the high step, the other side on the low one. In a draw both steps are low and both sides cheer.
+function fillPodium(setup, w) {
+  const draw = w === null;
+  $('level').setAttribute('transform', `translate(0 ${draw ? 74 : 0})`);
+  const label = (draw ? [1, 0] : [w, 1 - w]).map((side, i) => {
+    const step = $(i ? 'second' : 'first');
+    const names = setup.names[side].slice(0, setup.doubles ? 2 : 1);
+    step.setAttribute('class', `t${side}`);
+    const [x, y] = i ? [187, 354] : [425, 280];
+    step.querySelector('.people').innerHTML = names.map((_, p) =>
+      `<use href="#${i && !draw ? 'stand' : 'cheer'}" x="${x + (setup.doubles ? (p ? 56 : -56) : 0)}" y="${y}"/>`).join('');
+    const place = t(draw ? 'joint' : i ? 'second' : 'firstPlace');
+    const rank = step.querySelector('.rank'), low = draw || i;
+    rank.textContent = place;
+    rank.setAttribute('y', y + (low ? 48 : 56));
+    step.querySelectorAll('.name').forEach((el, p) => {
+      el.setAttribute('y', y + (low ? 78 : 90) + p * 28);
+      let text = names[p] || '';
+      el.textContent = text;
+      while (text.length > 1 && el.getComputedTextLength() > 206) { text = text.slice(0, -1); el.textContent = `${text}…`; }
+    });
+    return `${place}: ${names.join(' & ')}`;
+  });
+  $('landing').setAttribute('aria-label', label.join('. '));
+}
+
+// One burst from where the shuttle hits. Each paper's place depends only on the time, so it can be skipped or cleared.
+function confetti() {
+  const canvas = $('confetti'), ctx = canvas.getContext('2d');
+  const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const hit = $('ring').getBoundingClientRect();
+  const x0 = hit.x + hit.width / 2, y0 = hit.y + hit.height / 2, spread = Math.max(W, 600);
+  const colours = ['#f2c94c', '#9fcbee', '#f4f4ef', '#d9604a', '#8fd0a8'];
+  const papers = Array.from({ length: 150 }, (_, i) => ({
+    vx: (Math.random() - .5) * 2.4 * spread, vy: (.5 + Math.random() * 1.9) * H, fall: (.26 + Math.random() * .14) * H,
+    size: 7 + Math.random() * 6, spin: Math.random() * 8 - 4, flip: 4 + Math.random() * 6, colour: colours[i % 5],
+  }));
+  const clock = { t: 0 }, END = 4.5, DRAG = 1.6;
+  return gsap.to(clock, { t: END, duration: END, ease: 'none', onUpdate() {
+    const { t } = clock, go = (1 - Math.exp(-DRAG * t)) / DRAG;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (t >= END) return;
+    ctx.globalAlpha = Math.min(1, END - t);
+    for (const p of papers) {
+      ctx.save();
+      ctx.translate(x0 + p.vx * go + Math.sin(t * 3 + p.flip) * 10, y0 + p.fall * t - (p.vy + p.fall) * go);
+      ctx.rotate(p.spin * t);
+      ctx.scale(1, Math.cos(p.flip * t));       // flutter
+      ctx.fillStyle = p.colour;
+      ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size / 1.5);
+      ctx.restore();
+    }
+  } });
+}
+
+function showEndScreen(setup, st) {
+  const w = st.winner, draw = w === null, us = draw ? 0 : w;
+  const team = s => (setup.doubles ? setup.names[s].join(' & ') : setup.names[s][0]);
+  const games = st.finished.map(g => `${g[us]}\u2060–\u2060${g[1 - us]}`).join(', ');   // u2060 keeps a score on one line
+  $('won').className = draw ? 'draw' : `t${w}`;
+  $('won-title').textContent = draw ? t('draw') : t('congrats', team(w));
+  $('won-score').textContent = draw ? t('drawScore', games)
+    : setup.games === 1 ? t('won1', games) : t('wonN', st.wins[w], st.wins[1 - w], games);
+  goTop();
+  $('won-title').focus();
+  landing?.progress(1).kill();              // leaves everything in its final place
+  fillPodium(setup, w);
+  if (!moves()) return;
+  const HIT = draw ? 2.8 : .7, words = draw ? .3 : 1.1;
+  landing = gsap.timeline();
+  if (draw) rally(landing, setup.doubles ? 56 : 0, HIT);
+  else landing.from('#bird', { y: -300, duration: HIT, ease: 'power2.in' }, 0);
+  landing
+    // The shadow sits on the floor under the cork and darkens as the shuttle comes down.
+    .fromTo('#shade', { attr: { cx: 256, rx: 4, ry: 1 }, opacity: 0 }, { attr: { rx: 14, ry: 4 }, opacity: .3, duration: .5, ease: 'power2.in' }, HIT - .5)
+    // It lands cork first (cork tip on the floor at y 552), hops once, then tips over and stays,
+    // resting on the cork and the feather tips. The shadow stretches under it.
+    .to('#bird', { y: 520, duration: .15, ease: 'power2.out' }, HIT)
+    .to('#bird', { y: 545, duration: .15, ease: 'power2.in' })
+    .fromTo('#spin', { attr: { transform: 'rotate(0)' } }, { attr: { transform: 'rotate(63.75)' }, duration: .32, ease: 'power2.in', immediateRender: !draw }, HIT + .3)
+    .to('#bird', { y: 540.3, duration: .32, ease: 'power2.in' }, HIT + .3)
+    .to('#shade', { attr: { cx: 310, rx: 63, ry: 6 }, duration: .32, ease: 'power2.in' }, HIT + .3)
+    .fromTo('#ring', { attr: { rx: 10, ry: 3 }, opacity: .9 }, { attr: { rx: 190, ry: 34 }, opacity: 0, duration: .6, ease: 'power2.out', immediateRender: false }, HIT)
+    .add(confetti(), HIT)
+    .from(splitWords($('won-title')), { y: 40, opacity: 0, duration: .6, ease: 'power3.out', stagger: .1 }, words)
+    .from('#won-score, #won-buttons', { y: 16, opacity: 0, duration: .4, ease: 'power3.out', stagger: .08 }, words + .4);
+  const jump = { y: -22, duration: .18, ease: 'power2.out', yoyo: true, repeat: 3 };
+  if (draw) landing.to('#first .people, #second .people', jump, HIT + .1);
+  else landing
+    .from('#second', { y: 420, duration: .7, ease: 'power3.out' }, 1)
+    .from('#first', { y: 480, duration: .8, ease: 'back.out(1.1)' }, 1.25)
+    .to('#first .people', jump, 2.1);
+}
+
+// Draw: both steps rise together, the sides hit the shuttle to each other, then it drops between them.
+function rally(tl, inner, HIT) {
+  const left = 218 + inner, right = 456 - inner, top = 135, shot = .5;   // where the rackets are
+  tl.from('#first, #second', { y: 420, duration: .7, ease: 'power3.out' }, 0)
+    .fromTo('#bird', { x: left, y: -300 }, { y: top, duration: .6, ease: 'power1.in' }, .3)
+    .fromTo('#spin', { attr: { transform: 'rotate(0)' } }, { attr: { transform: 'rotate(0)' }, duration: .6 }, .3);
+  const fly = (x, at, way) => tl
+    .to('#bird', { x, duration: shot, ease: 'none' }, at)
+    .to('#bird', { y: top - 60, duration: shot / 2, ease: 'power2.out', yoyo: true, repeat: 1 }, at)
+    // The cork goes first, so the feathers point back along the path.
+    .fromTo('#spin', { attr: { transform: `rotate(${-125 * way})` } }, { attr: { transform: `rotate(${-55 * way})` }, duration: shot, ease: 'none', immediateRender: false }, at);
+  const swing = (side, at) => tl.to(`${side} .people`, { y: -12, duration: .1, ease: 'power2.out', yoyo: true, repeat: 1 }, at - .1);
+  fly(right, .9, 1); fly(left, 1.4, -1);
+  swing('#second', .9); swing('#first', 1.4); swing('#second', 1.9);
+  tl.to('#bird', { x: 256, duration: HIT - 1.9, ease: 'power1.out' }, 1.9)
+    .to('#bird', { y: top - 70, duration: .35, ease: 'power2.out' }, 1.9)
+    .to('#bird', { y: 545, duration: HIT - 2.25, ease: 'power2.in' }, 2.25)
+    .fromTo('#spin', { attr: { transform: 'rotate(-160)' } }, { attr: { transform: 'rotate(0)' }, duration: .5, ease: 'power1.inOut', immediateRender: false }, 1.9);
+}
+
+// Keep the phone screen on during a match. shortcut: no fallback where Wake Lock is missing (old iOS), screen may sleep there.
+let wake = null, asking = false;
+async function keepAwake(on) {
+  if (!('wakeLock' in navigator)) return;
+  if (!on) { wake?.release().catch(() => {}); return; }
+  if (wake || asking || document.visibilityState !== 'visible') return;
+  asking = true;
+  try {
+    wake = await navigator.wakeLock.request('screen');
+    wake.onrelease = () => { wake = null; };
+  } catch { /* refused, e.g. low battery or blocked in a frame */ }
+  asking = false;
+}
+document.addEventListener('visibilitychange', () => keepAwake($('match')?.hidden === false));   // the lock drops when the tab hides
+
+function render() {
+  const st = match && replay(match.setup, match.log);
+  const done = !!match && st.phase === 'done';
+  // A finished match is not kept, so a reload opens the start page.
+  try { match && !done ? localStorage.setItem(KEY, JSON.stringify(match)) : localStorage.removeItem(KEY); } catch { /* storage blocked: match still works */ }
+  form.hidden = !!match;
+  $('match').hidden = !match || done;
+  keepAwake(!$('match').hidden);
+  $('won').hidden = !done;
+  if (!match) { lastServe = ''; refreshForm(); return; }
+  if (done) { showEndScreen(match.setup, st); return; }
+
+  const { setup, log } = match;
+  const names = setup.names;
+  const team = s => (setup.doubles ? names[s].join(' & ') : names[s][0]);
+  const playing = st.phase === 'play';
+
+  [0, 1].forEach(pos => {
+    const s = pos === 0 ? st.left : 1 - st.left;
+    const el = $(`p${pos}`);
+    el.className = `panel t${s}${playing && s === st.serving ? ' serving' : ''}`;
+    el.disabled = !playing;
+    el.setAttribute('aria-label', t('addTo', team(s), st.score[s]));
+    el.querySelector('.who').textContent = team(s);
+    rollScore(el.querySelector('b'), st.score[s], log.length > 1);
+    el.querySelector('.add').hidden = !playing;
+  });
+
+  const now = st.finished.length + (playing ? 1 : 0);
+  const past = st.finished.map(g => `${g[st.left]}–${g[1 - st.left]}`).join(', ');
+  $('info').textContent = t('info', now, setup.games, setup.target) + (past ? t('finished', past) : '');
+  $('undo').disabled = log.length < 2;
+
+  let from, to;
+  [0, 1].forEach(s => [0, 1].forEach(p => {
+    const el = tokens[s][p];
+    el.hidden = !setup.doubles && p === 1;
+    if (el.hidden) return;
+    const onLeft = s === st.left;
+    const active = p === (s === st.serving ? st.server : st.receiver);
+    const pos = spot(onLeft, courtOf(setup, st, s, p), !active);
+    place(el, pos, log.length > 1);
+    el.classList.toggle('east', onLeft);
+    el.classList.toggle('west', !onLeft);
+    el.querySelector('strong').textContent = names[s][p];
+    const role = el.querySelector('small');
+    role.textContent = !playing || !active ? '' : s === st.serving ? t('serves') : t('receives');
+    role.hidden = !role.textContent;
+    if (active) s === st.serving ? from = pos : to = pos;
+  }));
+
+  for (const id of ['zs', 'zr', 'aim']) $(id).style.display = playing ? '' : 'none';
+  $('shuttle').hidden = !playing;
+  if (playing) {
+    const sLeft = st.serving === st.left;
+    const colour = s => (s ? 'var(--b)' : 'var(--a)');
+    zone($('zs'), sLeft, st.odd, setup.doubles, colour(st.serving));
+    zone($('zr'), !sLeft, st.odd, setup.doubles, colour(1 - st.serving));
+    const aim = { x1: from[0], y1: from[1], x2: to[0], y2: to[1] };
+    for (const k in aim) $('aim').setAttribute(k, aim[k]);
+    flyShuttle(from, to, `${log.length}`);
+  }
+
+  $('next').hidden = playing;
+  if (playing) {
+    $('say').textContent = t('say', names[st.serving][st.server], names[1 - st.serving][st.receiver], st.odd);
+    const why = t('why', st.score[st.serving], st.odd);
+    $('note').textContent = st.changedEnds ? t('changeNow', why) : why;
+  } else {
+    $('say').textContent = t('gameWon', team(st.winner), setup.doubles, now);
+    $('note').textContent = t('between', setup.doubles);
+    $('go').textContent = t('startGame', now + 1);
+    document.querySelectorAll('.dbl2').forEach(el => { el.hidden = !setup.doubles; });
+    fill($('srv1'), names, [st.winner], setup.doubles);
+    fillReceivers($('srv1'), $('rcv1'), names, setup.doubles);
+    showEnd($('call'));   // small screens: show the start button
+  }
+}
+
+setLang(lang);
+let savedView = null;
+try { savedView = localStorage.getItem(VIEW_KEY); } catch { /* storage blocked */ }
+showView(savedView || (matchMedia('(orientation: portrait)').matches ? 'tall' : 'wide'));
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved) replay(saved.setup, saved.log);   // throws if the saved match is broken
+  match = saved;
+} catch { match = null; }
+render();
+
+/* ---------- Self-check: open index.html#test ---------- */
+if (location.hash === '#test') selfCheck();
+function selfCheck() {
+  const pageKeys = [...new Set([...document.querySelectorAll('[data-t]')].map(el => el.dataset.t))];   // before the page is replaced
+  document.body.innerHTML = '<pre id="out" style="padding:1rem"></pre>';
+  const out = document.getElementById('out');
+  let failed = 0;
+  function eq(name, got, want) {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) failed++;
+    out.textContent += `${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}\n`;
+  }
+  const base = { doubles: false, target: 21, cap: 30, games: 3 };
+  const start = (s = 0, a = 0, b = 0) => ({ start: [s, a, b] });
+  const times = (n, w) => Array(n).fill(w);
+  const trade = n => Array.from({ length: n * 2 }, (_, i) => i % 2);
+  const who = st => [st.serving, st.server, st.receiver, st.odd];
+  
+  // Singles
+  eq('singles 0-0 right court', who(replay(base, [start()])), [0, 0, 0, 0]);
+  eq('singles 1-0 left court', who(replay(base, [start(), 0])), [0, 0, 0, 1]);
+  eq('singles 1-1 serve passes, left court', who(replay(base, [start(), 0, 1])), [1, 0, 0, 1]);
+  
+  // Doubles: A/B (0,1) against C/D (0,1). A serves C first. BWF worked example.
+  const d = { ...base, doubles: true };
+  eq('A serves C', who(replay(d, [start()])), [0, 0, 0, 0]);
+  eq('1-0 A serves D from left', who(replay(d, [start(), 0])), [0, 0, 1, 1]);
+  eq('1-1 D serves A from left', who(replay(d, [start(), 0, 1])), [1, 1, 0, 1]);
+  eq('2-1 B serves C from right', who(replay(d, [start(), 0, 1, 0])), [0, 1, 0, 0]);
+  eq('2-2 C serves B from right', who(replay(d, [start(), 0, 1, 0, 1])), [1, 0, 1, 0]);
+  eq('second pair may start', who(replay(d, [start(1, 1, 1)])), [1, 1, 1, 0]);
+  
+  // Winning
+  const play = (s, log) => replay(s, [start(), ...log]);
+  eq('21-0 ends game', play(base, times(21, 0)).phase, 'between');
+  eq('21-20 plays on', play(base, [...trade(20), 0]).phase, 'play');
+  eq('22-20 ends game', play(base, [...trade(20), 0, 0]).phase, 'between');
+  eq('29-29 plays on', play(base, trade(29)).phase, 'play');
+  eq('30-29 ends game', play(base, [...trade(29), 1]).finished, [[29, 30]]);
+  const s15 = { ...base, target: 15, cap: 21 };
+  eq('15-14 plays on', play(s15, [...trade(14), 0]).phase, 'play');
+  eq('16-14 ends game', play(s15, [...trade(14), 0, 0]).phase, 'between');
+  eq('21-20 ends 15 point game', play(s15, [...trade(20), 0]).phase, 'between');
+  eq('one game match', play({ ...base, games: 1 }, times(21, 1)).phase, 'done');
+  
+  // Match and ends
+  const g = w => [start(w), ...times(21, w)];
+  eq('2-0 ends match', replay(base, [...g(0), ...g(0)]).phase, 'done');
+  const two = { ...base, games: 2 };
+  const ends = (s, ...won) => { const st = replay(s, won.flatMap(g)); return [st.phase, st.winner, ...st.wins]; };
+  eq('2 games: 1-0 plays on', ends(two, 0), ['between', 0, 1, 0]);
+  eq('2 games: 1-1 is a draw', ends(two, 0, 1), ['done', null, 1, 1]);
+  eq('2 games: 2-0 wins', ends(two, 1, 1), ['done', 1, 0, 2]);
+  eq('best of 3: 1-1 plays on', ends(base, 0, 1), ['between', 1, 1, 1]);
+  eq('best of 3: 2-1 wins', ends(base, 0, 1, 0), ['done', 0, 2, 1]);
+  eq('rally after match ignored', replay(base, [...g(0), ...g(0), 1]).score, [21, 0]);
+  eq('ends change for game 2', replay(base, [...g(0), start()]).left, 1);
+  eq('game 3 at 10', replay(base, [...g(0), ...g(1), start(), ...times(10, 0)]).left, 0);
+  eq('game 3 at 11 changes ends', replay(base, [...g(0), ...g(1), start(), ...times(11, 0)]).left, 1);
+  eq('game 3 changes once', replay(base, [...g(0), ...g(1), start(), ...times(11, 0), ...times(11, 1)]).left, 1);
+  
+  eq('same words in English and Thai', Object.keys(T.th).sort(), Object.keys(T.en).sort());
+  eq('every page text has words', pageKeys.filter(k => !(k in T.en) || !(k in T.th)), []);
+  out.textContent += failed ? `\n${failed} FAILED` : '\nALL PASS';
+}
+</script>
+</body>
+</html>
